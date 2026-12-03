@@ -11,11 +11,21 @@ space, no U+2028/U+2029 line separators, no U+0085 next-line
 character, no zero-width characters, no byte order mark.
 Deterministic: Python standard library only, no network, no
 randomness, no clock. The written file is read back and verified byte
-for byte against the validated line.
+for byte against the validated line. The call itself is also checked
+against its derivation: the 38.2% Fibonacci retracement of the flush
+from the 24h high to the 24h low, rounded to the nearest $100, must
+equal the price the line states.
 """
 
 import os
 import sys
+
+# Market inputs fetched from CoinGecko on 3 Dec 2026 ~20:11 UTC:
+# 24h high $59,592, 24h low $50,923, price at fetch $51,572.
+HIGH_24H = 59592
+LOW_24H = 50923
+RETRACEMENT = 0.382
+PRICE = 54200
 
 LINE = (
     "Bitcoin closes 6 December at $54,200. "
@@ -33,6 +43,16 @@ def validate(text):
     """Raise ValueError unless text passes the bounty output gate."""
     if not isinstance(text, str):
         raise ValueError("entry must be text")
+    # The stated price must equal the derivation: the 38.2% retracement
+    # of the flush, rounded to the nearest $100.
+    derived = round((LOW_24H + RETRACEMENT * (HIGH_24H - LOW_24H)) / 100) * 100
+    if derived != PRICE:
+        raise ValueError(
+            "derived price $%d does not match stated price $%d"
+            % (derived, PRICE)
+        )
+    if "$%s" % format(PRICE, ",") not in text:
+        raise ValueError("entry must state the derived price $%s" % format(PRICE, ","))
     if text.startswith("\ufeff"):
         raise ValueError("entry must not start with a byte order mark")
     if not MIN_CHARS <= len(text) <= MAX_CHARS:
